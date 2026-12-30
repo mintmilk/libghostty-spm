@@ -36,7 +36,7 @@ let package = Package(
         ),
         .testTarget(name: "GhosttyKitTest", dependencies: ["GhosttyKit", "GhosttyTerminal"], swiftSettings: swiftSettings),
         // BEGIN managed binary
-        .binaryTarget(name: "libghostty", path: "BinaryTarget/GhosttyKit.xcframework"),
+        .binaryTarget(name: "libghostty", url: "https://github.com/mintmilk/libghostty-spm/releases/download/xcframework-96e0008d8cd8-0-4779c4da8c98/GhosttyKit.xcframework.zip", checksum: "4779c4da8c9837d7c9d6bc006630a75c1a5cd7c70b18596863453cd5fe0e51d1"),
         // END managed binary
     ],
     swiftLanguageModes: [.v6]
