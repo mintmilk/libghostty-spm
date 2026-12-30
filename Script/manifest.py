@@ -13,7 +13,7 @@ if sys.argv[1:] == ["local"]:
     source = 'path: "BinaryTarget/GhosttyKit.xcframework"'
 else:
     tag, checksum = sys.argv[1:]
-    if not re.fullmatch(r"xcframework-[a-f0-9]{12}-[0-9]+-[0-9]+", tag):
+    if not re.fullmatch(r"xcframework-[a-f0-9]{12}-[0-9]+-[a-f0-9]+", tag):
         raise SystemExit("Invalid binary release tag")
     if not re.fullmatch("[0-9a-f]{64}", checksum):
         raise SystemExit("Invalid SHA-256")

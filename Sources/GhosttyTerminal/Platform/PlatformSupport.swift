@@ -1,3 +1,3 @@
-#if !os(macOS) || targetEnvironment(macCatalyst)
-#error("GhosttyTerminal requires native macOS 14 or later.")
+#if !os(macOS) || !arch(arm64) || targetEnvironment(macCatalyst)
+#error("GhosttyTerminal requires Apple Silicon and macOS 14 or later.")
 #endif

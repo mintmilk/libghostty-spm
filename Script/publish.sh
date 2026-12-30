@@ -2,21 +2,31 @@
 # Only the trusted Linux job writes. The downloaded zip is never executed here.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-[[ "$GITHUB_REPOSITORY" == mintmilk/libghostty-spm && "$GITHUB_REF" == refs/heads/main ]]
-[[ "$UPSTREAM" =~ ^[0-9a-f]{40}$ ]]
-[[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
-[[ "$(git ls-remote origin refs/heads/main | cut -f1)" == "$GITHUB_SHA" ]]
+[[ "$GITHUB_REPOSITORY" == mintmilk/libghostty-spm && "$GITHUB_REF" == refs/heads/main ]] || { echo "Verification failed at $0:$LINENO" >&2; exit 1; }
+[[ "$UPSTREAM" =~ ^[0-9a-f]{40}$ ]] || { echo "Verification failed at $0:$LINENO" >&2; exit 1; }
+[[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]] || { echo "Verification failed at $0:$LINENO" >&2; exit 1; }
+[[ "$(git ls-remote origin refs/heads/main | cut -f1)" == "$GITHUB_SHA" ]] || { echo "Verification failed at $0:$LINENO" >&2; exit 1; }
 zip=build/GhosttyKit.xcframework.zip
 checksum=$(sha256sum "$zip" | cut -d' ' -f1)
-storage="xcframework-${UPSTREAM:0:12}-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+if [[ -n ${STAGED_SHA256:-} ]]; then
+    [[ "$checksum" == "$STAGED_SHA256" ]] || exit 1
+    storage="xcframework-${UPSTREAM:0:12}-0-${checksum:0:12}"
+    builder="Maintainer Mac, Swift tested locally, runtime Metal compilation. Actions verified the staged archive."
+else
+    storage="xcframework-${UPSTREAM:0:12}-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+    builder="GitHub-hosted macOS, precompiled Metal."
+fi
 version="1.0.$GITHUB_RUN_NUMBER"
-notes="Universal macOS 14+ (arm64, x86_64). Built from https://github.com/ghostty-org/ghostty/commit/$UPSTREAM
+notes="Apple Silicon macOS 14+ (arm64). Built from https://github.com/ghostty-org/ghostty/commit/$UPSTREAM
+$builder
 SHA-256: $checksum
 Build: https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
 
 # A published manifest can only reference an already available, immutable URL.
-gh release create "$storage" --target "$GITHUB_SHA" --prerelease \
-    --title "$storage" --notes "$notes" "$zip"
+if [[ -z ${STAGED_SHA256:-} ]]; then
+    gh release create "$storage" --target "$GITHUB_SHA" --prerelease \
+        --title "$storage" --notes "$notes" "$zip"
+fi
 gh release download "$storage" --pattern GhosttyKit.xcframework.zip --dir build/download
 cmp "$zip" build/download/GhosttyKit.xcframework.zip
 python3 Script/manifest.py "$storage" "$checksum"

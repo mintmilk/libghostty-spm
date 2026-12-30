@@ -1,8 +1,8 @@
 # libghostty-spm for macOS
 
-A community-maintained, AppKit-only Swift package for macOS 14+. It builds
-[Ghostty](https://github.com/ghostty-org/ghostty) from source for arm64 and
-x86_64 and distributes a single universal static XCFramework. Swift 6.2 or
+A community-maintained, AppKit-only Swift package for macOS 14+ on Apple Silicon. It builds
+[Ghostty](https://github.com/ghostty-org/ghostty) from source for arm64
+and distributes one static XCFramework. Swift 6.2 or
 newer is required. This is an independent derivative of
 [Lakr233/libghostty-spm](https://github.com/Lakr233/libghostty-spm/tree/02251de7ba9568b299058ab799e61adb4e068682).
 
@@ -38,26 +38,43 @@ pins. A changed source, patch or dependency that fails verification leaves the
 previous release in place. A changed src/build/SharedDeps.zig requires review
 of linked dependencies and updating SharedDeps.sha256 before a new build.
 
-Each architecture is built without repository write credentials. The test job
-compares headers, source notices and architecture metadata, verifies the
-archive and runs Swift tests against the extracted zip. Only after that does
-a separate Linux job upload the archive, compare the downloaded bytes and
-commit the package manifest with its checksum and Ghostty.ref together.
-Use the numeric package tags. The xcframework-* prereleases hold binary assets.
-Pin a known good release in your app to roll back independently of upstream.
+One Apple Silicon runner builds and tests the actual archive with read-only
+permissions. Checks cover the source commit, Metal, C environment handling,
+Swift input and scrollback behavior, private window blur symbols and the CPU
+type of every Mach-O object. Only the final Linux job can publish. It verifies
+the downloaded bytes and advances the package tag and main together. Numeric
+tags are Swift packages. The xcframework-* prereleases hold their binary assets.
+Pin an earlier numeric tag in your app to roll back independently of upstream.
 
-To build in a clean clone, use Xcode 26 with Metal tools, Zig 0.17.1, jq,
-Python 3 and Git. The builds fetch fresh official sources into build/.
-The local manifest command edits Package.swift in that clone.
+### Reproduce a build
+
+Start in a clean checkout on Apple Silicon with Zig 0.17.1, Git, jq, Python 3
+and Swift 6.2+. The normal build uses Xcode 26 and precompiled Metal shaders.
+The alternate build embeds the same shader source and compiles it with the
+system Metal API at runtime. That mode supports Command Line Tools alone and
+may add first-use latency. Select one build command, then test the resulting ZIP.
 
 ```sh
-./Script/build-ghostty.sh "$(cat Ghostty.ref)" arm64
-./Script/build-ghostty.sh "$(cat Ghostty.ref)" x86_64
-./Script/assemble.sh
-python3 Script/manifest.py local
-swift test --no-parallel
-swift build -c release
+./Script/build-ghostty.sh                   # Xcode with Metal toolchain
+# or GHOSTTY_METAL=runtime ./Script/build-ghostty.sh
+./Script/test-package.sh
 ```
+
+Both builds fetch a fresh official checkout at Ghostty.ref into build/.
+Pass a full official SHA to build-ghostty.sh to try an update. Local testing
+temporarily switches to BinaryTarget and restores the original manifest.
+To keep consuming the local binary in a development checkout, run
+`python3 Script/manifest.py local`.
+
+### Maintainer fallback
+
+If a hosted Mac is unavailable, a maintainer with write access can first build
+in runtime mode at the current clean main, then explicitly run
+`./Script/stage-local.sh` with the same optional Ghostty SHA. This publishes a
+binary prerelease and dispatches release.yml after local Swift tests. The
+read-only Linux job checks that exact SHA-256, both source revisions, the
+archive layout, licenses and architecture before publication. Local releases
+are labelled in the release notes. Scheduled updates always use hosted macOS.
 
 ## Credits and notices
 

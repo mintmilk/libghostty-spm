@@ -75,8 +75,8 @@ for library in libraries:
     platform_variant = library.get("SupportedPlatformVariant")
     declared_architectures = set(library.get("SupportedArchitectures", []))
 
-    if not identifier:
-        raise SystemExit("[!] library entry missing LibraryIdentifier")
+    if identifier != "macos-arm64":
+        raise SystemExit("[!] library entry requires macos-arm64")
     if platform != "macos" or platform_variant is not None:
         raise SystemExit(f"[!] unsupported platform in {identifier}: {platform}")
     if library_path != "libghostty.a" or binary_path != "libghostty.a":
@@ -113,7 +113,7 @@ for library in libraries:
             f"plist={sorted(declared_architectures)} archive={sorted(actual_architectures)}"
         )
 
-    expected_architectures = {"arm64", "x86_64"}
+    expected_architectures = {"arm64"}
     if actual_architectures != expected_architectures:
         raise SystemExit(
             f"[!] {identifier} architectures must be {sorted(expected_architectures)}, "
