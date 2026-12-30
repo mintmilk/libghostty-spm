@@ -1,0 +1,127 @@
+name: Sync Ghostty and release macOS package
+
+on:
+  schedule:
+    - cron: '37 4 * * 1'
+  workflow_dispatch:
+    inputs:
+      upstream:
+        description: 'Official Ghostty commit (40 hex digits). Empty selects main.'
+        type: string
+        required: false
+      publish:
+        description: 'Publish the tested package'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ghostty-macos-release
+  cancel-in-progress: false
+
+jobs:
+  resolve:
+    if: github.repository == 'mintmilk/libghostty-spm' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      sha: ${{ steps.resolve.outputs.sha }}
+      build: ${{ steps.resolve.outputs.build }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PIN: ${{ inputs.upstream }}
+        run: |
+          set -euo pipefail
+          [[ -z "$PIN" || "$PIN" =~ ^[0-9a-f]{40}$ ]]
+          sha=$(gh api "repos/ghostty-org/ghostty/commits/${PIN:-main}" --jq .sha)
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+          [[ -z "$PIN" || "$sha" == "$PIN" ]]
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "Ghostty $(cat Ghostty.ref) → $sha" >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$GITHUB_EVENT_NAME" == schedule && "$sha" == "$(cat Ghostty.ref)" ]] && grep -q 'url: "https://github.com/mintmilk/' Package.swift; then
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  compile:
+    needs: resolve
+    if: needs.resolve.outputs.build == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [arm64, x86_64]
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
+        with:
+          version: 0.17.1
+      - name: Build official Ghostty with macOS patches
+        run: ./Script/build-ghostty.sh "${{ needs.resolve.outputs.sha }}" "${{ matrix.arch }}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: slice-${{ matrix.arch }}
+          path: build/${{ matrix.arch }}.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 2
+
+  verify:
+    needs: [resolve, compile]
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: slice-*
+          merge-multiple: true
+          path: build
+      - name: Verify notices and assemble one universal macOS slice
+        run: |
+          ./Script/check-licenses.sh
+          ./Script/assemble.sh "${{ needs.resolve.outputs.sha }}"
+      - name: Compile and test the actual release archive
+        run: |
+          python3 Script/manifest.py local
+          swift test --no-parallel
+          swift build -c release
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verified-macos
+          path: build/GhosttyKit.xcframework.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  publish:
+    needs: [resolve, verify]
+    if: github.event_name == 'schedule' || inputs.publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: verified-macos
+          path: build
+      - name: Publish tested bytes, then advance the Swift package
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPSTREAM: ${{ needs.resolve.outputs.sha }}
+        run: ./Script/publish.sh
