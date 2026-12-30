@@ -130,6 +130,13 @@ for library in libraries:
             text=True,
             check=True,
         ).stdout.split()
+        imports = subprocess.check_output(
+            ["nm", "-u", "-arch", architecture, archive_path],
+            text=True, stderr=subprocess.PIPE,
+        ).split()
+        forbidden = {"_CGSDefaultConnectionForThread", "_CGSSetWindowBackgroundBlurRadius"}
+        if forbidden.intersection(imports):
+            raise SystemExit(f"[!] {identifier} ({architecture}) imports private window blur APIs")
         libintl_symbols = sorted({symbol for symbol in symbols if "libintl_" in symbol})
         if libintl_symbols:
             raise SystemExit(

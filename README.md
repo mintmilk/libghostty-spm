@@ -26,6 +26,7 @@ resources. GhosttyKit re-exports the patched C API. Include the generated
 GhosttyKit_GhosttyTerminal.bundle when assembling an app by hand.
 There is no UIKit, SwiftUI view layer, Catalyst, visionOS, ShellCraftKit or
 GhosttyTheme target. Inspector, custom shaders, Sentry and gettext are disabled.
+Window blur is left to AppKit. The archive is checked for private blur imports.
 The wrapper and patches are maintained here independently from the Zig source.
 
 ## Updates and local builds

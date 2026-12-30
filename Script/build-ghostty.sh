@@ -24,7 +24,10 @@ if [[ $(shasum -a 256 "$src/src/build/SharedDeps.zig" | cut -d' ' -f1) != "$(cat
     echo "SharedDeps.zig changed. Review its static dependencies and refresh SharedDeps.sha256." >&2
     exit 1
 fi
-xcrun -f metal
+if ! xcrun -sdk macosx metal --version >/dev/null 2>&1; then
+    xcodebuild -downloadComponent MetalToolchain
+fi
+xcrun -sdk macosx -f metal
 ./Script/apply-patches.sh "$src"
 out=$(mktemp -d "$root/out.XXXXXXXX")
 mkdir -p "$out/Headers/libghostty"
