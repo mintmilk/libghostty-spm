@@ -33,8 +33,12 @@ The wrapper and patches are maintained here independently from the Zig source.
 
 [Release workflow](https://github.com/mintmilk/libghostty-spm/actions/workflows/release.yml)
 checks upstream main on Mondays at 04:37 UTC. Manual runs accept an optional
-full Ghostty SHA and default to verification only. Scheduled runs skip unchanged
-pins. A changed source, patch or dependency that fails verification leaves the
+full Ghostty SHA and default to verification only. Supply the SHA to force
+a rebuild. Without a SHA an unchanged upstream skips the build. If GitHub
+reports that the scheduled job never got a Mac, Tuesday and Thursday at
+19:17 UTC are recovery windows. They check the previous scheduled run in
+the same week and only retry a confirmed capacity failure. Compilation and
+test failures need investigation. A failed build leaves the
 previous release in place. A changed src/build/SharedDeps.zig requires review
 of linked dependencies and updating SharedDeps.sha256 before a new build.
 
